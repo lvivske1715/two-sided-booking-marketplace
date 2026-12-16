@@ -13,6 +13,7 @@
     "db:down": "docker compose down",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:seed": "docker compose exec -T db psql -U marketplace -d marketplace -v ON_ERROR_STOP=1 -q < src/db/seed.sql",
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {

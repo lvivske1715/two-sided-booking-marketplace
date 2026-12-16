@@ -15,7 +15,7 @@ export function getDb(): Database {
       connectionTimeoutMillis: 5_000,
     });
     pool.on("error", (error) => console.error("PostgreSQL pool error:", error));
-    globalForDb.db = drizzle(pool, { schema });
+    globalForDb.db = drizzle(pool, { schema, casing: "snake_case" });
   }
   return globalForDb.db;
 }

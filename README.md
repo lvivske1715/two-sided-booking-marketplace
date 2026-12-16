@@ -24,10 +24,14 @@ Requires Node.js 22.12+ and Docker.
 npm install
 cp .env.example .env
 npm run db:up
+npm run db:migrate
+npm run db:seed
 npm run dev
 ```
 
 Open http://localhost:3000. To check the database connection, open http://localhost:3000/api/health.
+
+Demo accounts: `admin@example.com`, sellers `anna@example.com` and `mark@example.com`, buyers `olena@example.com` and `taras@example.com`.
 
 Stripe keys are not needed yet. When you add them, use test keys only: the app rejects live keys.
 
@@ -43,6 +47,7 @@ Stripe keys are not needed yet. When you add them, use test keys only: the app r
 | `npm run db:up` / `db:down` | Start / stop PostgreSQL |
 | `npm run db:generate` | Generate a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
+| `npm run db:seed` | Reset the database to demo data |
 | `npm run db:studio` | Browse the database |
 
 > Demo project. Runs in Stripe test mode only; no real payments are processed.
