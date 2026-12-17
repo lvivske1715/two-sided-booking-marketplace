@@ -41,6 +41,8 @@ Log in at http://localhost:3000/login with any demo account. The password for al
 
 New users can sign up as a buyer or a seller. Admins exist only in the demo data.
 
+The home page lists upcoming offers. Sellers create offers with a date, price and number of seats at http://localhost:3000/seller. Dates are entered and shown in Kyiv time.
+
 Stripe keys are not needed yet. When you add them, use test keys only: the app rejects live keys.
 
 ## Scripts

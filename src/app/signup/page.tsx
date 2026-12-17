@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signup } from "@/app/actions/auth";
-import { AuthForm, Field } from "@/app/auth-form";
+import { ActionForm, Field } from "@/app/action-form";
 import { getCurrentUser } from "@/lib/auth";
 import { homePaths } from "@/lib/auth-rules";
 
@@ -12,7 +12,7 @@ export default async function SignupPage() {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 py-16">
       <h1 className="text-2xl font-semibold">Create an account</h1>
-      <AuthForm action={signup} submitLabel="Sign up">
+      <ActionForm action={signup} submitLabel="Sign up">
         <Field label="Name" name="name" autoComplete="name" />
         <Field label="Email" name="email" type="email" autoComplete="email" />
         <Field label="Password" name="password" type="password" minLength={8} autoComplete="new-password" />
@@ -25,7 +25,7 @@ export default async function SignupPage() {
             <input type="radio" name="role" value="seller" /> Sell offers
           </label>
         </fieldset>
-      </AuthForm>
+      </ActionForm>
       <p className="text-sm text-neutral-600">
         Already registered?{" "}
         <Link href="/login" className="underline">

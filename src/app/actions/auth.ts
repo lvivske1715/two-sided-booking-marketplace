@@ -2,13 +2,12 @@
 
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
+import type { FormState } from "@/app/action-form";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { createSession, deleteSession } from "@/lib/auth";
 import { homePaths, loginSchema, signupSchema } from "@/lib/auth-rules";
 import { hashPassword, verifyPassword } from "@/lib/password";
-
-export type FormState = { error: string } | undefined;
 
 export async function login(_state: FormState, formData: FormData): Promise<FormState> {
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
