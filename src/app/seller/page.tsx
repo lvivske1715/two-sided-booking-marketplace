@@ -3,6 +3,7 @@ import { SeatsLeft } from "@/app/seats-left";
 import { requireUser } from "@/lib/auth";
 import { formatDateTime, formatPrice } from "@/lib/offer-rules";
 import { listSellerOffers } from "@/lib/offers";
+import { StripeStatus } from "./stripe-status";
 
 export default async function SellerPage() {
   const seller = await requireUser("seller");
@@ -16,6 +17,7 @@ export default async function SellerPage() {
           New offer
         </Link>
       </div>
+      <StripeStatus seller={seller} />
       {offers.length === 0 ? (
         <p className="mt-6 text-neutral-600">You have no offers yet.</p>
       ) : (

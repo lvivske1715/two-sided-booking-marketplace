@@ -7,7 +7,7 @@ export type FormState = { error: string } | undefined;
 type Props = {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   submitLabel: string;
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 export function ActionForm({ action, submitLabel, children }: Props) {
