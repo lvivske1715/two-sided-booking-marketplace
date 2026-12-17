@@ -12,10 +12,23 @@ export const users = pgTable("users", {
   id: id(),
   email: text().notNull().unique(),
   name: text().notNull(),
+  passwordHash: text().notNull(),
   role: userRole().notNull().default("buyer"),
   stripeAccountId: text().unique(),
   createdAt: createdAt(),
 });
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: text().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId)],
+);
 
 export const offers = pgTable(
   "offers",

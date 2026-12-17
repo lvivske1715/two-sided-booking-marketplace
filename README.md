@@ -31,7 +31,15 @@ npm run dev
 
 Open http://localhost:3000. To check the database connection, open http://localhost:3000/api/health.
 
-Demo accounts: `admin@example.com`, sellers `anna@example.com` and `mark@example.com`, buyers `olena@example.com` and `taras@example.com`.
+Log in at http://localhost:3000/login with any demo account. The password for all of them is `demo1234`.
+
+| Role | Email |
+| --- | --- |
+| Admin | `admin@example.com` |
+| Seller | `anna@example.com`, `mark@example.com` |
+| Buyer | `olena@example.com`, `taras@example.com` |
+
+New users can sign up as a buyer or a seller. Admins exist only in the demo data.
 
 Stripe keys are not needed yet. When you add them, use test keys only: the app rejects live keys.
 

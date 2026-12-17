@@ -1,13 +1,15 @@
 begin;
 
-truncate stripe_events, bookings, offers, users;
+\set demo_hash '4f351cc6226d2ecd0a7f61d88956679e:bd7a64c66d2e7a298cab86875b47ad3681b6f10670b6c94c23d602591a6d989c853c793d27547edb1dac83fed0ff84e9a96bcce8cc8c61c498fffb0f30109f01'
 
-insert into users (id, email, name, role) values
-  ('00000000-0000-4000-8000-000000000001', 'admin@example.com', 'Admin', 'admin'),
-  ('00000000-0000-4000-8000-000000000002', 'anna@example.com', 'Anna Kovalenko', 'seller'),
-  ('00000000-0000-4000-8000-000000000003', 'mark@example.com', 'Mark Shevchuk', 'seller'),
-  ('00000000-0000-4000-8000-000000000004', 'olena@example.com', 'Olena Bondar', 'buyer'),
-  ('00000000-0000-4000-8000-000000000005', 'taras@example.com', 'Taras Melnyk', 'buyer');
+truncate stripe_events, bookings, offers, sessions, users;
+
+insert into users (id, email, name, role, password_hash) values
+  ('00000000-0000-4000-8000-000000000001', 'admin@example.com', 'Admin', 'admin', :'demo_hash'),
+  ('00000000-0000-4000-8000-000000000002', 'anna@example.com', 'Anna Kovalenko', 'seller', :'demo_hash'),
+  ('00000000-0000-4000-8000-000000000003', 'mark@example.com', 'Mark Shevchuk', 'seller', :'demo_hash'),
+  ('00000000-0000-4000-8000-000000000004', 'olena@example.com', 'Olena Bondar', 'buyer', :'demo_hash'),
+  ('00000000-0000-4000-8000-000000000005', 'taras@example.com', 'Taras Melnyk', 'buyer', :'demo_hash');
 
 insert into offers (id, seller_id, title, description, starts_at, price_cents, capacity, seats_booked) values
   ('00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000002',
