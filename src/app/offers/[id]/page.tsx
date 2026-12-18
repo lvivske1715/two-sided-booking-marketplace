@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { SeatsLeft } from "@/app/seats-left";
 import { formatDateTime, formatPrice } from "@/lib/offer-rules";
 import { getOffer } from "@/lib/offers";
+import { BookingSection } from "./booking-section";
 
 export default async function OfferPage({ params }: PageProps<"/offers/[id]">) {
   const offer = await getOffer((await params).id);
@@ -22,6 +23,7 @@ export default async function OfferPage({ params }: PageProps<"/offers/[id]">) {
         </dd>
       </dl>
       {offer.description && <p className="mt-6 whitespace-pre-line">{offer.description}</p>}
+      <BookingSection offer={offer} />
     </main>
   );
 }

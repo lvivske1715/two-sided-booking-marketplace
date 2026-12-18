@@ -41,7 +41,7 @@ Log in at http://localhost:3000/login with any demo account. The password for al
 
 New users can sign up as a buyer or a seller. Admins exist only in the demo data.
 
-The home page lists upcoming offers. Sellers create offers with a date, price and number of seats at http://localhost:3000/seller. Dates are entered and shown in Kyiv time.
+The home page lists upcoming offers. Sellers create offers with a date, price and number of seats at http://localhost:3000/seller. Dates are entered and shown in Kyiv time. Buyers book seats on an offer page and see their bookings at http://localhost:3000/bookings.
 
 ## Stripe setup
 
@@ -62,6 +62,7 @@ When you return, the seller page shows whether Stripe has enabled charges and pa
 | `npm run lint` | Run ESLint |
 | `npm run typecheck` | Check types |
 | `npm test` | Run tests |
+| `npm run test:db` | Run the concurrent booking test against the database in `.env` |
 | `npm run db:up` / `db:down` | Start / stop PostgreSQL |
 | `npm run db:generate` | Generate a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |
