@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const userRole = pgEnum("user_role", ["buyer", "seller", "admin"]);
 
@@ -15,6 +15,7 @@ export const users = pgTable("users", {
   passwordHash: text().notNull(),
   role: userRole().notNull().default("buyer"),
   stripeAccountId: text().unique(),
+  stripeOnboarded: boolean().notNull().default(false),
   createdAt: createdAt(),
 });
 
