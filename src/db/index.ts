@@ -4,7 +4,7 @@ import { Pool } from "pg";
 import { getEnv } from "@/lib/env";
 import * as schema from "./schema";
 
-type Database = NodePgDatabase<typeof schema> & { $client: Pool };
+export type Database = NodePgDatabase<typeof schema> & { $client: Pool };
 
 const globalForDb = globalThis as typeof globalThis & { db?: Database };
 

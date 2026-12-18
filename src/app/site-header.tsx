@@ -13,7 +13,11 @@ export async function SiteHeader() {
       </Link>
       {user ? (
         <div className="flex items-center gap-4">
-          {user.role !== "buyer" && <Link href={homePaths[user.role]}>Dashboard</Link>}
+          {user.role === "buyer" ? (
+            <Link href="/bookings">My bookings</Link>
+          ) : (
+            <Link href={homePaths[user.role]}>Dashboard</Link>
+          )}
           <span className="text-neutral-600">
             {user.name} · {user.role}
           </span>
