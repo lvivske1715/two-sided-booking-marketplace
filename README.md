@@ -41,7 +41,7 @@ Log in at http://localhost:3000/login with any demo account. The password for al
 
 New users can sign up as a buyer or a seller. Admins exist only in the demo data.
 
-The home page lists upcoming offers. Sellers create offers with a date, price and number of seats at http://localhost:3000/seller. Dates are entered and shown in Kyiv time. Buyers book seats on an offer page and see their bookings at http://localhost:3000/bookings.
+The home page lists upcoming offers. Sellers create offers with a date, price and number of seats at http://localhost:3000/seller. Dates are entered and shown in Kyiv time. Buyers book seats on an offer page, pay with Stripe Checkout and see their bookings at http://localhost:3000/bookings. Seats are held for 30 minutes while the buyer pays. Offers can be booked only after the seller has connected Stripe.
 
 ## Stripe setup
 
@@ -53,6 +53,20 @@ Sellers connect a Stripe Express account before they get paid. To try it:
 
 When you return, the seller page shows whether Stripe has enabled charges and payouts for the account. Without a key the rest of the app still works, and the seller page shows an error only when you try to connect.
 
+### Payments and webhooks
+
+The buyer pays the full price on Stripe Checkout. The platform keeps a 10% application fee, and the rest is transferred to the seller's connected account.
+
+A booking becomes **paid** only when Stripe calls the webhook at `/api/stripe/webhook`. If the checkout expires, the booking is cancelled and its seats are released. Every event is stored in `stripe_events`, so a repeated delivery is acknowledged and ignored.
+
+To receive webhooks locally, install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and run:
+
+```bash
+stripe listen --forward-to localhost:3000/api/stripe/webhook --forward-connect-to localhost:3000/api/stripe/webhook
+```
+
+Put the printed `whsec_...` secret in `STRIPE_WEBHOOK_SECRET` in `.env`. Pay with the test card `4242 4242 4242 4242`.
+
 ## Scripts
 
 | Command | What it does |
@@ -62,7 +76,7 @@ When you return, the seller page shows whether Stripe has enabled charges and pa
 | `npm run lint` | Run ESLint |
 | `npm run typecheck` | Check types |
 | `npm test` | Run tests |
-| `npm run test:db` | Run the concurrent booking test against the database in `.env` |
+| `npm run test:db` | Run the booking and webhook tests against the database in `.env` |
 | `npm run db:up` / `db:down` | Start / stop PostgreSQL |
 | `npm run db:generate` | Generate a migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations |

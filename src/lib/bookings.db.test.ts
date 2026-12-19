@@ -3,28 +3,32 @@ import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { Pool } from "pg";
+import type Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/db/schema";
 import { reserveSeats } from "./bookings";
+import { handleStripeEvent } from "./stripe-events";
 
-const { bookings, offers, users } = schema;
+const { bookings, offers, stripeEvents, users } = schema;
 const databaseUrl = process.env.DATABASE_URL;
 
-describe.runIf(databaseUrl)("reserveSeats against PostgreSQL", () => {
+describe.runIf(databaseUrl)("bookings against PostgreSQL", () => {
   const pool = new Pool({ connectionString: databaseUrl, max: 10 });
   const db = drizzle(pool, { schema, casing: "snake_case" });
   const sellerId = randomUUID();
+  const newSellerId = randomUUID();
   const buyerIds = Array.from({ length: 5 }, () => randomUUID());
-  const userIds = [sellerId, ...buyerIds];
+  const userIds = [sellerId, newSellerId, ...buyerIds];
+  const eventIds: string[] = [];
 
   function testUser(id: string, role: "seller" | "buyer") {
     return { id, email: `${id}@test.example`, name: "Test user", passwordHash: "", role };
   }
 
-  async function createOffer(capacity: number, startsAt = new Date(Date.now() + 86_400_000)) {
+  async function createOffer(capacity: number, startsAt = new Date(Date.now() + 86_400_000), owner = sellerId) {
     const [offer] = await db
       .insert(offers)
-      .values({ sellerId, title: "Test offer", startsAt, priceCents: 1000, capacity })
+      .values({ sellerId: owner, title: "Test offer", startsAt, priceCents: 1000, capacity })
       .returning({ id: offers.id });
     return offer.id;
   }
@@ -34,14 +38,43 @@ describe.runIf(databaseUrl)("reserveSeats against PostgreSQL", () => {
     return offer.seatsBooked;
   }
 
+  async function findBooking(bookingId: string) {
+    const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId));
+    return booking;
+  }
+
+  function checkoutEvent(type: string, bookingId: string, paymentStatus = "paid") {
+    const id = `evt_${randomUUID()}`;
+    eventIds.push(id);
+    return {
+      id,
+      type,
+      data: {
+        object: {
+          id: `cs_${randomUUID()}`,
+          client_reference_id: bookingId,
+          payment_status: paymentStatus,
+          payment_intent: `pi_${randomUUID()}`,
+        },
+      },
+    } as unknown as Stripe.Event;
+  }
+
   beforeAll(async () => {
     await migrate(db, { migrationsFolder: "drizzle" });
-    await db.insert(users).values([testUser(sellerId, "seller"), ...buyerIds.map((id) => testUser(id, "buyer"))]);
+    await db
+      .insert(users)
+      .values([
+        { ...testUser(sellerId, "seller"), stripeAccountId: `acct_${sellerId}`, stripeOnboarded: true },
+        testUser(newSellerId, "seller"),
+        ...buyerIds.map((id) => testUser(id, "buyer")),
+      ]);
   });
 
   afterAll(async () => {
+    await db.delete(stripeEvents).where(inArray(stripeEvents.id, eventIds));
     await db.delete(bookings).where(inArray(bookings.buyerId, buyerIds));
-    await db.delete(offers).where(eq(offers.sellerId, sellerId));
+    await db.delete(offers).where(inArray(offers.sellerId, [sellerId, newSellerId]));
     await db.delete(users).where(inArray(users.id, userIds));
     await pool.end();
   });
@@ -49,9 +82,7 @@ describe.runIf(databaseUrl)("reserveSeats against PostgreSQL", () => {
   it("gives the last seat to exactly one of many simultaneous buyers", async () => {
     const offerId = await createOffer(1);
 
-    const results = await Promise.all(
-      buyerIds.map((buyerId) => reserveSeats(db, { offerId, buyerId, seats: 1 })),
-    );
+    const results = await Promise.all(buyerIds.map((buyerId) => reserveSeats(db, { offerId, buyerId, seats: 1 })));
 
     expect(results.filter(Boolean)).toHaveLength(1);
     expect(await seatsBooked(offerId)).toBe(1);
@@ -75,10 +106,73 @@ describe.runIf(databaseUrl)("reserveSeats against PostgreSQL", () => {
   it("stores the price and the 10% fee", async () => {
     const offerId = await createOffer(5);
 
-    const bookingId = await reserveSeats(db, { offerId, buyerId: buyerIds[0], seats: 2 });
+    const reservation = await reserveSeats(db, { offerId, buyerId: buyerIds[0], seats: 2 });
 
-    const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId!));
-    expect(booking).toMatchObject({ seats: 2, amountCents: 2000, feeCents: 200, status: "pending" });
+    expect(reservation).toMatchObject({
+      seats: 2,
+      priceCents: 1000,
+      feeCents: 200,
+      sellerAccountId: `acct_${sellerId}`,
+    });
+    expect(await findBooking(reservation!.bookingId)).toMatchObject({
+      seats: 2,
+      amountCents: 2000,
+      feeCents: 200,
+      status: "pending",
+    });
+  });
+
+  it("refuses offers of sellers without a connected Stripe account", async () => {
+    const offerId = await createOffer(5, undefined, newSellerId);
+
+    expect(await reserveSeats(db, { offerId, buyerId: buyerIds[0], seats: 1 })).toBeNull();
+    expect(await seatsBooked(offerId)).toBe(0);
+  });
+
+  it("marks a booking paid once, even when the webhook is delivered many times", async () => {
+    const offerId = await createOffer(5);
+    const { bookingId } = (await reserveSeats(db, { offerId, buyerId: buyerIds[0], seats: 1 }))!;
+    const event = checkoutEvent("checkout.session.completed", bookingId);
+
+    const results = await Promise.all(Array.from({ length: 5 }, () => handleStripeEvent(db, event)));
+
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await findBooking(bookingId)).toMatchObject({
+      status: "paid",
+      stripePaymentIntentId: expect.stringMatching(/^pi_/),
+    });
+  });
+
+  it("leaves the booking pending while the payment is not settled", async () => {
+    const offerId = await createOffer(5);
+    const { bookingId } = (await reserveSeats(db, { offerId, buyerId: buyerIds[0], seats: 1 }))!;
+
+    await handleStripeEvent(db, checkoutEvent("checkout.session.completed", bookingId, "unpaid"));
+
+    expect((await findBooking(bookingId)).status).toBe("pending");
+  });
+
+  it("releases the seats once when a checkout expires", async () => {
+    const offerId = await createOffer(1);
+    const { bookingId } = (await reserveSeats(db, { offerId, buyerId: buyerIds[0], seats: 1 }))!;
+    const event = checkoutEvent("checkout.session.expired", bookingId);
+
+    await Promise.all([handleStripeEvent(db, event), handleStripeEvent(db, event)]);
+
+    expect((await findBooking(bookingId)).status).toBe("cancelled");
+    expect(await seatsBooked(offerId)).toBe(0);
+    expect(await reserveSeats(db, { offerId, buyerId: buyerIds[1], seats: 1 })).not.toBeNull();
+  });
+
+  it("does not release seats of a paid booking", async () => {
+    const offerId = await createOffer(2);
+    const { bookingId } = (await reserveSeats(db, { offerId, buyerId: buyerIds[0], seats: 2 }))!;
+
+    await handleStripeEvent(db, checkoutEvent("checkout.session.completed", bookingId));
+    await handleStripeEvent(db, checkoutEvent("checkout.session.expired", bookingId));
+
+    expect((await findBooking(bookingId)).status).toBe("paid");
+    expect(await seatsBooked(offerId)).toBe(2);
   });
 
   it("refuses offers that have already started", async () => {

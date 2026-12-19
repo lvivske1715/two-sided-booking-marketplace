@@ -13,6 +13,7 @@ const offerFields = {
   capacity: offers.capacity,
   seatsBooked: offers.seatsBooked,
   sellerName: users.name,
+  sellerOnboarded: users.stripeOnboarded,
 };
 
 function selectOffers() {
