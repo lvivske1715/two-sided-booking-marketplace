@@ -1,27 +1,37 @@
 import Link from "next/link";
+import { SalesSummaryCards } from "@/app/sales-summary";
+import { SalesTable } from "@/app/sales-table";
 import { SeatsLeft } from "@/app/seats-left";
+import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
+import { listSales, salesSummary } from "@/lib/dashboards";
 import { formatDateTime, formatPrice } from "@/lib/offer-rules";
 import { listSellerOffers } from "@/lib/offers";
 import { StripeStatus } from "./stripe-status";
 
 export default async function SellerPage() {
   const seller = await requireUser("seller");
-  const offers = await listSellerOffers(seller.id);
+  const [offers, summary, sales] = await Promise.all([
+    listSellerOffers(seller.id),
+    salesSummary(getDb(), seller.id),
+    listSales(getDb(), seller.id),
+  ]);
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-6 py-12">
+    <main className="mx-auto w-full max-w-4xl px-6 py-12">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-semibold tracking-tight">My offers</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Seller dashboard</h1>
         <Link href="/seller/offers/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white">
           New offer
         </Link>
       </div>
       <StripeStatus seller={seller} />
+      <SalesSummaryCards summary={summary} perspective="seller" />
+      <h2 className="mt-12 text-xl font-semibold">Offers</h2>
       {offers.length === 0 ? (
-        <p className="mt-6 text-neutral-600">You have no offers yet.</p>
+        <p className="mt-4 text-neutral-600">You have no offers yet.</p>
       ) : (
-        <table className="mt-6 w-full text-left text-sm">
+        <table className="mt-4 w-full text-left text-sm">
           <thead className="text-neutral-500">
             <tr>
               <th className="py-2 font-normal">Offer</th>
@@ -48,6 +58,8 @@ export default async function SellerPage() {
           </tbody>
         </table>
       )}
+      <h2 className="mt-12 text-xl font-semibold">Bookings</h2>
+      <SalesTable sales={sales} />
     </main>
   );
 }

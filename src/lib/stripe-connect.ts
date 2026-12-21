@@ -53,3 +53,9 @@ export async function syncOnboardingStatus(seller: Seller): Promise<boolean> {
   }
   return onboarded;
 }
+
+export async function createDashboardLink(seller: Seller): Promise<string> {
+  if (!seller.stripeAccountId) throw new Error("Seller has no Stripe account");
+  const link = await getStripe().accounts.createLoginLink(seller.stripeAccountId);
+  return link.url;
+}
