@@ -3,17 +3,25 @@
 import { redirect } from "next/navigation";
 import type { FormState } from "@/app/action-form";
 import { requireUser } from "@/lib/auth";
-import { createOnboardingLink } from "@/lib/stripe-connect";
+import { createDashboardLink, createOnboardingLink, type Seller } from "@/lib/stripe-connect";
 
-export async function connectStripe(): Promise<FormState> {
+async function redirectToStripe(createLink: (seller: Seller) => Promise<string>): Promise<FormState> {
   const seller = await requireUser("seller");
 
-  let onboardingUrl: string;
+  let url: string;
   try {
-    onboardingUrl = await createOnboardingLink(seller);
+    url = await createLink(seller);
   } catch (error) {
-    console.error("Stripe onboarding failed:", error);
+    console.error("Stripe link failed:", error);
     return { error: "Could not connect to Stripe. Please try again." };
   }
-  redirect(onboardingUrl);
+  redirect(url);
+}
+
+export async function connectStripe(): Promise<FormState> {
+  return redirectToStripe(createOnboardingLink);
+}
+
+export async function openStripeDashboard(): Promise<FormState> {
+  return redirectToStripe(createDashboardLink);
 }

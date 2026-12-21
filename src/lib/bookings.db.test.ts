@@ -7,6 +7,7 @@ import type Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/db/schema";
 import { markRefunded, reserveSeats } from "./bookings";
+import { listSales, salesSummary } from "./dashboards";
 import { handleStripeEvent } from "./stripe-events";
 
 const { bookings, offers, stripeEvents, users } = schema;
@@ -17,8 +18,10 @@ describe.runIf(databaseUrl)("bookings against PostgreSQL", () => {
   const db = drizzle(pool, { schema, casing: "snake_case" });
   const sellerId = randomUUID();
   const newSellerId = randomUUID();
+  const reportSellerId = randomUUID();
   const buyerIds = Array.from({ length: 5 }, () => randomUUID());
-  const userIds = [sellerId, newSellerId, ...buyerIds];
+  const sellerIds = [sellerId, newSellerId, reportSellerId];
+  const userIds = [...sellerIds, ...buyerIds];
   const eventIds: string[] = [];
 
   function testUser(id: string, role: "seller" | "buyer") {
@@ -83,6 +86,7 @@ describe.runIf(databaseUrl)("bookings against PostgreSQL", () => {
       .insert(users)
       .values([
         { ...testUser(sellerId, "seller"), stripeAccountId: `acct_${sellerId}`, stripeOnboarded: true },
+        { ...testUser(reportSellerId, "seller"), stripeAccountId: `acct_${reportSellerId}`, stripeOnboarded: true },
         testUser(newSellerId, "seller"),
         ...buyerIds.map((id) => testUser(id, "buyer")),
       ]);
@@ -91,7 +95,7 @@ describe.runIf(databaseUrl)("bookings against PostgreSQL", () => {
   afterAll(async () => {
     await db.delete(stripeEvents).where(inArray(stripeEvents.id, eventIds));
     await db.delete(bookings).where(inArray(bookings.buyerId, buyerIds));
-    await db.delete(offers).where(inArray(offers.sellerId, [sellerId, newSellerId]));
+    await db.delete(offers).where(inArray(offers.sellerId, sellerIds));
     await db.delete(users).where(inArray(users.id, userIds));
     await pool.end();
   });
@@ -231,5 +235,24 @@ describe.runIf(databaseUrl)("bookings against PostgreSQL", () => {
 
     expect((await findBooking(bookingId)).status).toBe("paid");
     expect(await seatsBooked(offerId)).toBe(1);
+  });
+
+  it("sums a seller's paid sales, fees and refunds", async () => {
+    const offerId = await createOffer(10, undefined, reportSellerId);
+    await paidBooking(offerId, 3);
+    const refunded = await paidBooking(offerId, 2);
+    await db.transaction((tx) => markRefunded(tx, refunded.paymentIntentId));
+    await reserveSeats(db, { offerId, buyerId: buyerIds[1], seats: 1 });
+
+    expect(await salesSummary(db, reportSellerId)).toEqual({
+      paidCount: 1,
+      grossCents: 3000,
+      feeCents: 300,
+      netCents: 2700,
+      refundedCents: 2000,
+    });
+    const sales = await listSales(db, reportSellerId);
+    expect(sales.map((sale) => sale.status).sort()).toEqual(["paid", "pending", "refunded"]);
+    expect((await listSales(db, sellerId)).some((sale) => sale.offerId === offerId)).toBe(false);
   });
 });

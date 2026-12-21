@@ -67,6 +67,10 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook --forward-connect-t
 
 Put the printed `whsec_...` secret in `STRIPE_WEBHOOK_SECRET` in `.env`. Pay with the test card `4242 4242 4242 4242`.
 
+### Dashboards
+
+Sellers see their paid sales, the platform fee, their earnings and refunds at http://localhost:3000/seller, with every booking of their offers. Payouts to the bank are made by Stripe; the **Open Stripe dashboard** button opens the seller's Stripe Express dashboard with the payout schedule. The admin panel at http://localhost:3000/admin shows totals for the whole platform, all sellers with their Stripe status, and all bookings. Sellers and the admin can refund paid bookings from these pages.
+
 ### Refunds
 
 A buyer can cancel a paid booking and get the full price back until the offer starts. The seller of the offer and an admin can refund at any time. A refund returns both parts of the payment: the seller's share is reversed from the connected account, and the platform fee is refunded too. The seats become free again. A full refund made in the Stripe dashboard is picked up through the `charge.refunded` webhook.
