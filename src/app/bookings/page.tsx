@@ -4,13 +4,18 @@ import { requireUser } from "@/lib/auth";
 import { listBuyerBookings } from "@/lib/bookings";
 import { formatDateTime, formatPrice } from "@/lib/offer-rules";
 
-export default async function BookingsPage() {
+export default async function BookingsPage({ searchParams }: PageProps<"/bookings">) {
   const buyer = await requireUser("buyer");
-  const bookings = await listBuyerBookings(getDb(), buyer.id);
+  const [bookings, { paid }] = await Promise.all([listBuyerBookings(getDb(), buyer.id), searchParams]);
 
   return (
     <main className="mx-auto w-full max-w-3xl px-6 py-12">
       <h1 className="text-3xl font-semibold tracking-tight">My bookings</h1>
+      {paid && (
+        <p className="mt-4 rounded border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+          Payment received. Your booking is confirmed as soon as Stripe notifies us.
+        </p>
+      )}
       {bookings.length === 0 ? (
         <p className="mt-6 text-neutral-600">
           No bookings yet.{" "}

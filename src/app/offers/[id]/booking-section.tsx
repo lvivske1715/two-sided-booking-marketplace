@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { MAX_SEATS_PER_BOOKING } from "@/lib/booking-rules";
 
 type Props = {
-  offer: { id: string; startsAt: Date; capacity: number; seatsBooked: number };
+  offer: { id: string; startsAt: Date; capacity: number; seatsBooked: number; sellerOnboarded: boolean };
 };
 
 export async function BookingSection({ offer }: Props) {
@@ -24,10 +24,13 @@ export async function BookingSection({ offer }: Props) {
     );
   }
   if (user.role !== "buyer") return null;
+  if (!offer.sellerOnboarded) {
+    return <p className="mt-8 text-sm text-neutral-600">This seller is not accepting payments yet.</p>;
+  }
 
   return (
     <section className="mt-8 max-w-xs">
-      <ActionForm action={bookOffer} submitLabel="Book">
+      <ActionForm action={bookOffer} submitLabel="Book and pay">
         <input type="hidden" name="offerId" value={offer.id} />
         <Field
           label="Seats"
