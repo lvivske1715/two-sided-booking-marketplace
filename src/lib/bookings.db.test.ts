@@ -6,7 +6,7 @@ import { Pool } from "pg";
 import type Stripe from "stripe";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "@/db/schema";
-import { reserveSeats } from "./bookings";
+import { markRefunded, reserveSeats } from "./bookings";
 import { handleStripeEvent } from "./stripe-events";
 
 const { bookings, offers, stripeEvents, users } = schema;
@@ -57,6 +57,23 @@ describe.runIf(databaseUrl)("bookings against PostgreSQL", () => {
           payment_intent: `pi_${randomUUID()}`,
         },
       },
+    } as unknown as Stripe.Event;
+  }
+
+  async function paidBooking(offerId: string, seats: number) {
+    const { bookingId } = (await reserveSeats(db, { offerId, buyerId: buyerIds[0], seats }))!;
+    const event = checkoutEvent("checkout.session.completed", bookingId);
+    await handleStripeEvent(db, event);
+    return { bookingId, paymentIntentId: (event.data.object as Stripe.Checkout.Session).payment_intent as string };
+  }
+
+  function refundEvent(paymentIntentId: string, refunded = true) {
+    const id = `evt_${randomUUID()}`;
+    eventIds.push(id);
+    return {
+      id,
+      type: "charge.refunded",
+      data: { object: { id: `ch_${randomUUID()}`, payment_intent: paymentIntentId, refunded } },
     } as unknown as Stripe.Event;
   }
 
@@ -180,5 +197,39 @@ describe.runIf(databaseUrl)("bookings against PostgreSQL", () => {
 
     expect(await reserveSeats(db, { offerId, buyerId: buyerIds[0], seats: 1 })).toBeNull();
     expect(await seatsBooked(offerId)).toBe(0);
+  });
+
+  it("refunds a paid booking once and frees its seats", async () => {
+    const offerId = await createOffer(2);
+    const { bookingId, paymentIntentId } = await paidBooking(offerId, 2);
+
+    const results = await Promise.all([1, 2, 3].map(() => db.transaction((tx) => markRefunded(tx, paymentIntentId))));
+
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect((await findBooking(bookingId)).status).toBe("refunded");
+    expect(await seatsBooked(offerId)).toBe(0);
+  });
+
+  it("marks a booking refunded when Stripe reports a full refund, and ignores repeats", async () => {
+    const offerId = await createOffer(3);
+    const { bookingId, paymentIntentId } = await paidBooking(offerId, 2);
+    const event = refundEvent(paymentIntentId);
+
+    await handleStripeEvent(db, event);
+    await handleStripeEvent(db, event);
+    await db.transaction((tx) => markRefunded(tx, paymentIntentId));
+
+    expect((await findBooking(bookingId)).status).toBe("refunded");
+    expect(await seatsBooked(offerId)).toBe(0);
+  });
+
+  it("keeps the booking paid after a partial refund", async () => {
+    const offerId = await createOffer(3);
+    const { bookingId, paymentIntentId } = await paidBooking(offerId, 1);
+
+    await handleStripeEvent(db, refundEvent(paymentIntentId, false));
+
+    expect((await findBooking(bookingId)).status).toBe("paid");
+    expect(await seatsBooked(offerId)).toBe(1);
   });
 });

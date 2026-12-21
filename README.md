@@ -67,6 +67,10 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook --forward-connect-t
 
 Put the printed `whsec_...` secret in `STRIPE_WEBHOOK_SECRET` in `.env`. Pay with the test card `4242 4242 4242 4242`.
 
+### Refunds
+
+A buyer can cancel a paid booking and get the full price back until the offer starts. The seller of the offer and an admin can refund at any time. A refund returns both parts of the payment: the seller's share is reversed from the connected account, and the platform fee is refunded too. The seats become free again. A full refund made in the Stripe dashboard is picked up through the `charge.refunded` webhook.
+
 ## Scripts
 
 | Command | What it does |

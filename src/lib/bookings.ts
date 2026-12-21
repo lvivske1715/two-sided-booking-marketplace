@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, type SQL, sql } from "drizzle-orm";
 import type { Database } from "@/db";
 import { bookings, offers, users } from "@/db/schema";
 import { priceBooking } from "./booking-rules";
@@ -57,18 +57,46 @@ export function reserveSeats(db: Database, { offerId, buyerId, seats }: SeatRequ
   });
 }
 
-export async function cancelPendingBooking(tx: Transaction, bookingId: string) {
+async function closeBooking(tx: Transaction, condition: SQL | undefined, status: "cancelled" | "refunded") {
   const [booking] = await tx
     .update(bookings)
-    .set({ status: "cancelled" })
-    .where(and(eq(bookings.id, bookingId), eq(bookings.status, "pending")))
+    .set({ status })
+    .where(condition)
     .returning({ offerId: bookings.offerId, seats: bookings.seats });
-  if (!booking) return;
+  if (!booking) return false;
 
   await tx
     .update(offers)
     .set({ seatsBooked: sql`${offers.seatsBooked} - ${booking.seats}` })
     .where(eq(offers.id, booking.offerId));
+  return true;
+}
+
+export function cancelPendingBooking(tx: Transaction, bookingId: string) {
+  return closeBooking(tx, and(eq(bookings.id, bookingId), eq(bookings.status, "pending")), "cancelled");
+}
+
+export function markRefunded(tx: Transaction, paymentIntentId: string) {
+  return closeBooking(
+    tx,
+    and(eq(bookings.stripePaymentIntentId, paymentIntentId), eq(bookings.status, "paid")),
+    "refunded",
+  );
+}
+
+export async function getBooking(db: Database, bookingId: string) {
+  const [booking] = await db
+    .select({
+      buyerId: bookings.buyerId,
+      sellerId: offers.sellerId,
+      startsAt: offers.startsAt,
+      status: bookings.status,
+      paymentIntentId: bookings.stripePaymentIntentId,
+    })
+    .from(bookings)
+    .innerJoin(offers, eq(offers.id, bookings.offerId))
+    .where(eq(bookings.id, bookingId));
+  return booking ?? null;
 }
 
 export function listBuyerBookings(db: Database, buyerId: string) {
@@ -81,6 +109,7 @@ export function listBuyerBookings(db: Database, buyerId: string) {
       seats: bookings.seats,
       amountCents: bookings.amountCents,
       status: bookings.status,
+      paymentIntentId: bookings.stripePaymentIntentId,
     })
     .from(bookings)
     .innerJoin(offers, eq(offers.id, bookings.offerId))

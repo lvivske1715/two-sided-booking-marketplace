@@ -3,7 +3,7 @@ import type Stripe from "stripe";
 import { z } from "zod";
 import type { Database } from "@/db";
 import { bookings, stripeEvents, users } from "@/db/schema";
-import { cancelPendingBooking, type Transaction } from "./bookings";
+import { cancelPendingBooking, markRefunded, type Transaction } from "./bookings";
 
 export function handleStripeEvent(db: Database, event: Stripe.Event): Promise<boolean> {
   return db.transaction(async (tx) => {
@@ -21,6 +21,11 @@ export function handleStripeEvent(db: Database, event: Stripe.Event): Promise<bo
       case "checkout.session.expired": {
         const bookingId = bookingIdOf(event.data.object);
         if (bookingId) await cancelPendingBooking(tx, bookingId);
+        break;
+      }
+      case "charge.refunded": {
+        const { payment_intent: paymentIntent, refunded } = event.data.object;
+        if (refunded && typeof paymentIntent === "string") await markRefunded(tx, paymentIntent);
         break;
       }
       case "account.updated":

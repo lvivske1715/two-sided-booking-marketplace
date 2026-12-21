@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ActionForm } from "@/app/action-form";
+import { refundBooking } from "@/app/actions/refunds";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth";
 import { listBuyerBookings } from "@/lib/bookings";
@@ -7,6 +9,7 @@ import { formatDateTime, formatPrice } from "@/lib/offer-rules";
 export default async function BookingsPage({ searchParams }: PageProps<"/bookings">) {
   const buyer = await requireUser("buyer");
   const [bookings, { paid }] = await Promise.all([listBuyerBookings(getDb(), buyer.id), searchParams]);
+  const now = new Date();
 
   return (
     <main className="mx-auto w-full max-w-3xl px-6 py-12">
@@ -32,6 +35,7 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
               <th className="py-2 font-normal">Seats</th>
               <th className="py-2 font-normal">Total</th>
               <th className="py-2 font-normal">Status</th>
+              <th className="py-2 font-normal" />
             </tr>
           </thead>
           <tbody>
@@ -46,6 +50,13 @@ export default async function BookingsPage({ searchParams }: PageProps<"/booking
                 <td className="py-2">{booking.seats}</td>
                 <td className="py-2">{formatPrice(booking.amountCents)}</td>
                 <td className="py-2 capitalize">{booking.status}</td>
+                <td className="py-2">
+                  {booking.status === "paid" && booking.paymentIntentId && booking.startsAt > now && (
+                    <ActionForm action={refundBooking} submitLabel="Cancel and refund">
+                      <input type="hidden" name="bookingId" value={booking.id} />
+                    </ActionForm>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

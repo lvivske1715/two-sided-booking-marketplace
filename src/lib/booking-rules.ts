@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Role } from "./auth-rules";
 
 export const PLATFORM_FEE_PERCENT = 10;
 export const MAX_SEATS_PER_BOOKING = 10;
@@ -15,4 +16,14 @@ export const bookingSchema = z.object({
 export function priceBooking(priceCents: number, seats: number) {
   const amountCents = priceCents * seats;
   return { amountCents, feeCents: Math.round((amountCents * PLATFORM_FEE_PERCENT) / 100) };
+}
+
+type RefundRequester = { id: string; role: Role };
+type RefundableBooking = { buyerId: string; sellerId: string; startsAt: Date; status: string };
+
+export function canRefund(user: RefundRequester, booking: RefundableBooking, now = new Date()): boolean {
+  if (booking.status !== "paid") return false;
+  if (user.role === "admin") return true;
+  if (user.role === "seller") return user.id === booking.sellerId;
+  return user.id === booking.buyerId && booking.startsAt > now;
 }
