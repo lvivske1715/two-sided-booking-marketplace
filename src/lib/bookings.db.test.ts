@@ -255,4 +255,19 @@ describe.runIf(databaseUrl)("bookings against PostgreSQL", () => {
     expect(sales.map((sale) => sale.status).sort()).toEqual(["paid", "pending", "refunded"]);
     expect((await listSales(db, sellerId)).some((sale) => sale.offerId === offerId)).toBe(false);
   });
+
+  it("confirms or releases a booking when a delayed payment settles", async () => {
+    const offerId = await createOffer(4);
+    const paid = (await reserveSeats(db, { offerId, buyerId: buyerIds[0], seats: 1 }))!;
+    const failed = (await reserveSeats(db, { offerId, buyerId: buyerIds[1], seats: 2 }))!;
+
+    await handleStripeEvent(db, checkoutEvent("checkout.session.completed", paid.bookingId, "unpaid"));
+    await handleStripeEvent(db, checkoutEvent("checkout.session.async_payment_succeeded", paid.bookingId));
+    await handleStripeEvent(db, checkoutEvent("checkout.session.completed", failed.bookingId, "unpaid"));
+    await handleStripeEvent(db, checkoutEvent("checkout.session.async_payment_failed", failed.bookingId, "unpaid"));
+
+    expect((await findBooking(paid.bookingId)).status).toBe("paid");
+    expect((await findBooking(failed.bookingId)).status).toBe("cancelled");
+    expect(await seatsBooked(offerId)).toBe(1);
+  });
 });

@@ -16,9 +16,11 @@ export function handleStripeEvent(db: Database, event: Stripe.Event): Promise<bo
 
     switch (event.type) {
       case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded":
         await markPaid(tx, event.data.object);
         break;
-      case "checkout.session.expired": {
+      case "checkout.session.expired":
+      case "checkout.session.async_payment_failed": {
         const bookingId = bookingIdOf(event.data.object);
         if (bookingId) await cancelPendingBooking(tx, bookingId);
         break;

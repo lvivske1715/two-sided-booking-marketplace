@@ -14,6 +14,8 @@ export async function startCheckout(reservation: Reservation): Promise<string | 
     const session = await getStripe().checkout.sessions.create(
       {
         mode: "payment",
+        allowed_payment_method_types: ["card"],
+        adaptive_pricing: { enabled: false },
         client_reference_id: reservation.bookingId,
         line_items: [
           {

@@ -15,20 +15,25 @@ export type Seller = {
 async function getOrCreateAccountId(seller: Seller): Promise<string> {
   if (seller.stripeAccountId) return seller.stripeAccountId;
 
-  const account = await getStripe().accounts.create(
-    {
-      type: "express",
-      email: seller.email,
-      capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
-      metadata: { userId: seller.id },
-    },
-    { idempotencyKey: `connect-account-${seller.id}` },
-  );
-  await getDb()
+  const account = await getStripe().accounts.create({
+    type: "express",
+    email: seller.email,
+    capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
+    metadata: { userId: seller.id },
+  });
+  const [saved] = await getDb()
     .update(users)
     .set({ stripeAccountId: account.id })
-    .where(and(eq(users.id, seller.id), isNull(users.stripeAccountId)));
-  return account.id;
+    .where(and(eq(users.id, seller.id), isNull(users.stripeAccountId)))
+    .returning({ id: users.id });
+  if (saved) return account.id;
+
+  await getStripe().accounts.del(account.id);
+  const [current] = await getDb()
+    .select({ stripeAccountId: users.stripeAccountId })
+    .from(users)
+    .where(eq(users.id, seller.id));
+  return current.stripeAccountId!;
 }
 
 export async function createOnboardingLink(seller: Seller): Promise<string> {
